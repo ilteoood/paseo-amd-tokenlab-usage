@@ -62,6 +62,7 @@ their points budget card in Paseo.
 
 - [Token Lab probe contract — models, pricing, headers, errors](tickets/01-tokenlab-probe-contract.md) (research, 2026-12-18): budget only appears on a 200 chat completion as `x-ratelimit-{limit,remaining,used}-user-budget-usd`, epoch-seconds `x-ratelimit-reset-user-budget-usd` (30-day key expiry) and `x-ratelimit-*-user-rpm`; 1 pt ≡ 1 nominal USD; decision models (`Clef`, `d3`, `d3-flash`) excluded via `output_modalities: ["decision"]`; cheapest tier 0.035/0.07 pts/M (`MiniCPM5-2B`, `MiniCPM-V-4.7-1B`, `Gemma-4-31B-IT`, `Qwen3.8-27B`); probe is `max_tokens: 1`, `stream: false` with `TOKENLAB_PROBE_MODEL` override; 401/403/429/5xx carry no budget headers; no free usage/balance endpoint exists. Findings: [research/tokenlab-probe-contract.md](research/tokenlab-probe-contract.md).
 - [Paseo publishing requirements and registry submission](tickets/04-paseo-publishing-requirements.md) (research, 2026-12-18): manifest needs `id` and `requirements.paseo` (omitted means `<0.8.0`); `OVERVIEW.md` sits beside `paseo-plugin.json` and its validator forbids `paseo plugin add`, `npm install`, `npm i`; registry submission is the `getpaseo/plugins` GitHub issue form (no CLI/PR), approved install `paseo plugin add owner/slug`; direct Git install `paseo plugin add git:owner/repo`; host-library-only plugins need no lock or build, runtime npm deps need lock + `build: [["npm","ci","--omit=dev","--ignore-scripts"]]`; reference plugin uses `typecheck: tsc --noEmit`, `test: bun test`, host libs in `devDependencies`, strict bundler `tsconfig`, `OVERVIEW.md` + `assets/` but lacks a `files` field/runtime lock. Findings: [research/paseo-publishing-requirements.md](research/paseo-publishing-requirements.md).
+- [Probe spend and caching policy](tickets/02-probe-spend-and-cache-policy.md) (grilling, 2026-12-18): in-flight dedupe + 5-min success memo per key fingerprint; 60 s cooldown for 429/5xx/200-missing-headers, 401/403 never cached; last-good snapshot persisted `0600` to `$XDG_DATA_HOME/paseo-amd-tokenlab-usage/snapshot.json` keyed by fingerprint+endpoint, served as `available` with `observedAt` for 12 h after a failed refresh; 401/403 bypass cache → `expired` when reset passed else `rejected{status}`; key change clears memo and snapshot.
 
 ## Not yet specified
 
@@ -72,7 +73,6 @@ is sharp enough to be a ticket yet.
   period; which label/short label to show.
 - Connect-screen visual states and error copy for a rejected key or missing
   quota.
-- Stale-snapshot presentation on restore when the key changed or TTL expired.
 
 ## Out of scope
 
