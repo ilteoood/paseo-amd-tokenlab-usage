@@ -2,7 +2,7 @@
 
 Parent: [map](../map.md)
 Type: `wayfinder:research` (AFK)
-Status: open
+Status: closed
 
 ## Question
 
@@ -35,3 +35,12 @@ Read `/Users/ilteoood/Documents/git/personal/paseo/public-docs/plugins/publishin
 
 `docs/wayfinder/research/paseo-publishing-requirements.md` exists with exact
 steps, constraints and citations (file paths + line numbers or URLs).
+
+## Resolution
+
+Findings are in [paseo-publishing-requirements.md](../research/paseo-publishing-requirements.md).
+
+- Manifest requires `id`; optional `name`, `description`, `icon`, `media`, `translations`, `requirements.paseo` (omitted means `<0.8.0`), `build`. `OVERVIEW.md` sits beside `paseo-plugin.json`; validator forbids literals `paseo plugin add`, `npm install`, `npm i` anywhere in an overview.
+- Registry submission is the `getpaseo/plugins` GitHub issue form (no CLI command/PR), with public npm package or public GitHub URL; npm listing ownership requires a matching public GitHub `repository` in `package.json` or provenance. Approved install is `paseo plugin add owner/slug`.
+- Direct Git install uses `paseo plugin add git:owner/repo` (plus `:plugin/path`, `--ref`); commit manifest, runtime entries, imported files and listing assets. Host-library-only plugins need no lock or build; with runtime npm deps commit `package-lock.json` and add `build: [["npm","ci","--omit=dev","--ignore-scripts"]]` (daemon needs npm on PATH).
+- Reference plugin layout/tooling recorded: `package.json` with `typecheck: tsc --noEmit`, `test: bun test`, host libs in `devDependencies`, strict bundler-mode `tsconfig`, mocked-fetch Bun tests, `OVERVIEW.md` + `assets/`; it has no `files` field/runtime lock while current docs expect `files` to include package, entries, `client/server/shared`, overview and assets for npm.
