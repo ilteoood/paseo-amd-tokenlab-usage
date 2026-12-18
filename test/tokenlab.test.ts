@@ -66,6 +66,16 @@ describe("parseBudgetHeaders", () => {
 		expect(reading?.remaining).toBe(3);
 	});
 
+	test("clamps remaining to zero when used exceeds the limit", () => {
+		const reading = parseBudgetHeaders(
+			new Headers({
+				"x-ratelimit-limit-user-budget-usd": "5",
+				"x-ratelimit-used-user-budget-usd": "5.02",
+			}),
+		);
+		expect(reading?.remaining).toBe(0);
+	});
+
 	test("returns null when the limit is missing or not positive", () => {
 		expect(
 			parseBudgetHeaders(new Headers({ "x-ratelimit-used-user-budget-usd": "1" })),
@@ -176,6 +186,12 @@ describe("resolveProbeModel", () => {
 		process.env.TOKENLAB_PROBE_MODEL = "custom-model";
 		spy = installFetchSpy();
 		expect(await resolveProbeModel("tl-key")).toBe("custom-model");
+		expect(spy.calls).toHaveLength(0);
+	});
+
+	test("uses the stored probe model without contacting the gateway", async () => {
+		spy = installFetchSpy();
+		expect(await resolveProbeModel("tl-key", "Stored-Model")).toBe("Stored-Model");
 		expect(spy.calls).toHaveLength(0);
 	});
 

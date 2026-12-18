@@ -49,7 +49,7 @@ describe("connect flow", () => {
 		expect(spy.calls[0]?.url).toBe("https://api.tokenlab.amd.com/v1/models");
 		expect(spy.calls[0]?.method).toBe("GET");
 		expect(spy.calls[0]?.headers.authorization).toBe("Bearer tl-key");
-		expect(await loadCredential()).toEqual({ apiKey: "tl-key", storedAt: clockNow() });
+		expect(await loadCredential()).toEqual({ apiKey: "tl-key", storedAt: clockNow(), probeModel: "MiniCPM5-2B" });
 		expect(await readConnectState()).toEqual({ status: "connected" });
 	});
 

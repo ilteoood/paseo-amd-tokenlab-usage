@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
 import type { ReactNode } from "react";
-import { ActivityIndicator, Pressable, ScrollView, Text, TextInput, View } from "react-native";
+import { ActivityIndicator, Pressable, Text, View } from "react-native";
 import { useRpc } from "@getpaseo/plugin/client";
+import { ScrollView, TextInput } from "@getpaseo/plugin/client/ui";
 import type { PluginScreenProps } from "@getpaseo/plugin/client";
 
 import { disconnectConnectRpc, saveKeyRpc, statusConnectRpc } from "../shared/connect.ts";
@@ -26,7 +27,7 @@ export function ConnectScreen({ theme, layout }: PluginScreenProps) {
 		void (async () => {
 			try {
 				const snapshot = await status({});
-				if (!cancelled) setState(snapshot ?? IDLE_STATE);
+				if (!cancelled) setState(snapshot);
 			} catch (cause) {
 				if (!cancelled) setError(messageOf(cause));
 			}
@@ -34,7 +35,7 @@ export function ConnectScreen({ theme, layout }: PluginScreenProps) {
 		return () => {
 			cancelled = true;
 		};
-	}, []);
+	}, [status]);
 
 	const onSave = async () => {
 		const trimmed = apiKey.trim();
@@ -95,6 +96,8 @@ export function ConnectScreen({ theme, layout }: PluginScreenProps) {
 			<Section title="Action" styles={styles}>
 				{state.status === "connected" ? (
 					<Pressable
+						accessibilityRole="button"
+						accessibilityState={{ disabled: busy }}
 						onPress={onDisconnect}
 						disabled={busy}
 						style={({ pressed }) => button(styles, { pressed, busy, variant: "danger" })}
@@ -128,6 +131,8 @@ export function ConnectScreen({ theme, layout }: PluginScreenProps) {
 							}}
 						/>
 						<Pressable
+							accessibilityRole="button"
+							accessibilityState={{ disabled: busy }}
 							onPress={onSave}
 							disabled={busy}
 							style={({ pressed }) => button(styles, { pressed, busy, variant: "primary" })}
@@ -140,7 +145,11 @@ export function ConnectScreen({ theme, layout }: PluginScreenProps) {
 						</Pressable>
 					</>
 				)}
-				{error ? <Text style={{ color: styles.danger, fontSize: 13 }}>{error}</Text> : null}
+				{error ? (
+					<Text accessibilityLiveRegion="polite" style={{ color: styles.danger, fontSize: 13 }}>
+						{error}
+					</Text>
+				) : null}
 			</Section>
 		</ScrollView>
 	);

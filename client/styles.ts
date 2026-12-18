@@ -7,7 +7,6 @@ export interface StyleSheet {
 	text: string;
 	textMuted: string;
 	accent: string;
-	accentForeground: string;
 	danger: string;
 }
 
@@ -19,7 +18,6 @@ export function themedStyles(theme: PluginTheme): StyleSheet {
 		text: theme.colors.foreground,
 		textMuted: theme.colors.foregroundMuted,
 		accent: theme.colors.accent,
-		accentForeground: theme.colors.accentForeground,
 		danger: theme.colors.statusDanger,
 	};
 }

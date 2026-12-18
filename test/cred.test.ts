@@ -1,6 +1,9 @@
 import { describe, expect, test, beforeEach, afterEach } from "bun:test";
 import { stat } from "node:fs/promises";
+import { homedir } from "node:os";
+import { join } from "node:path";
 import { clearCredential, credPath, loadCredential, saveCredential } from "../server/cred.ts";
+import { resolveStorageDir } from "../server/storage.ts";
 import { createStorageFixture } from "./helpers.ts";
 
 const storage = createStorageFixture();
@@ -14,6 +17,11 @@ describe("credential store", () => {
 		await saveCredential(credential);
 		expect(credPath()).toBe(`${storage.dir}/paseo-amd-tokenlab-usage/cred.json`);
 		expect(await loadCredential()).toEqual(credential);
+	});
+
+	test("ignores a relative XDG_DATA_HOME", () => {
+		process.env.XDG_DATA_HOME = "relative/data";
+		expect(resolveStorageDir()).toBe(join(homedir(), ".local", "share"));
 	});
 
 	test("writes the credential file with owner-only permissions", async () => {

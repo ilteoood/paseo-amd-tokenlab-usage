@@ -75,7 +75,7 @@ export function parseBudgetHeaders(headers: Headers): BudgetReading | null {
 	const remaining = parseNonNegativeNumber(headers.get(BUDGET_REMAINING_HEADER));
 	if (used === null && remaining === null) return null;
 	const resolvedUsed = used ?? (remaining === null ? 0 : limit - remaining);
-	const resolvedRemaining = remaining ?? limit - resolvedUsed;
+	const resolvedRemaining = Math.max(0, remaining ?? limit - resolvedUsed);
 	const rpmLimit = parsePositiveNumber(headers.get(RPM_LIMIT_HEADER));
 	const rpmRemaining = rpmLimit === null ? null : parseNonNegativeNumber(headers.get(RPM_REMAINING_HEADER));
 	return {
@@ -177,9 +177,10 @@ export async function fetchCatalog(apiKey: string): Promise<CatalogModel[]> {
 	return models;
 }
 
-export async function resolveProbeModel(apiKey: string): Promise<string> {
+export async function resolveProbeModel(apiKey: string, storedModel?: string | null): Promise<string> {
 	const override = probeModelOverride();
 	if (override !== null) return override;
+	if (storedModel !== undefined && storedModel !== null && storedModel.length > 0) return storedModel;
 	try {
 		const models = await fetchCatalog(apiKey);
 		return chooseProbeModel(models);
@@ -189,8 +190,8 @@ export async function resolveProbeModel(apiKey: string): Promise<string> {
 	}
 }
 
-export async function probeBudget(apiKey: string): Promise<BudgetReading | null> {
-	const model = await resolveProbeModel(apiKey);
+export async function probeBudget(apiKey: string, storedModel?: string | null): Promise<BudgetReading | null> {
+	const model = await resolveProbeModel(apiKey, storedModel);
 	const response = await sendRequest(`${tokenLabBaseUrl()}/chat/completions`, {
 		method: "POST",
 		headers: {

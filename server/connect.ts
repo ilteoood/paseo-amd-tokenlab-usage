@@ -1,6 +1,7 @@
 import type { ConnectState } from "../shared/schema.ts";
+import { messageOf } from "../shared/format.ts";
 import { clearCredential, loadCredential, saveCredential } from "./cred.ts";
-import { TokenLabError, fetchCatalog } from "./tokenlab.ts";
+import { TokenLabError, chooseProbeModel, fetchCatalog } from "./tokenlab.ts";
 import { clearCachedUsage } from "./usage.ts";
 
 export async function readConnectState(): Promise<ConnectState> {
@@ -14,16 +15,17 @@ function connectErrorMessage(cause: unknown): string {
 		if (cause.status === 403) return "Access period ended";
 		return cause.message;
 	}
-	return cause instanceof Error ? cause.message : String(cause);
+	return messageOf(cause);
 }
 
 export async function saveApiKey(apiKey: string): Promise<void> {
+	let probeModel: string;
 	try {
-		await fetchCatalog(apiKey);
+		probeModel = chooseProbeModel(await fetchCatalog(apiKey));
 	} catch (cause) {
 		throw new Error(connectErrorMessage(cause));
 	}
-	await saveCredential({ apiKey, storedAt: Date.now() });
+	await saveCredential({ apiKey, storedAt: Date.now(), probeModel });
 	await clearCachedUsage();
 }
 

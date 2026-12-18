@@ -1,6 +1,5 @@
-import { readFile, unlink } from "node:fs/promises";
 import type { UsageReport } from "@getpaseo/plugin/server/usage";
-import { storagePath, writeJsonAtomic } from "./storage.ts";
+import { readJsonFile, removeFile, storagePath, writeJsonAtomic } from "./storage.ts";
 
 const SNAPSHOT_FILENAME = "snapshot.json";
 
@@ -18,19 +17,7 @@ export function snapshotPath(): string {
 }
 
 export async function readSnapshot(): Promise<StoredSnapshot | null> {
-	let raw: string;
-	try {
-		raw = await readFile(snapshotPath(), "utf8");
-	} catch (error) {
-		if ((error as NodeJS.ErrnoException)?.code === "ENOENT") return null;
-		throw error;
-	}
-	let parsed: unknown;
-	try {
-		parsed = JSON.parse(raw);
-	} catch {
-		return null;
-	}
+	const parsed = await readJsonFile(snapshotPath());
 	if (!isStoredSnapshot(parsed)) return null;
 	return parsed;
 }
@@ -53,9 +40,5 @@ export async function writeSnapshot(snapshot: StoredSnapshot): Promise<void> {
 }
 
 export async function clearSnapshot(): Promise<void> {
-	try {
-		await unlink(snapshotPath());
-	} catch (error) {
-		if ((error as NodeJS.ErrnoException)?.code !== "ENOENT") throw error;
-	}
+	await removeFile(snapshotPath());
 }

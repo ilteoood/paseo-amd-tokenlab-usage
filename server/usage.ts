@@ -1,7 +1,7 @@
 import type { UsageAccount, UsageBalance, UsageDetail, UsageReport, UsageScope, UsageSourceRegistration } from "@getpaseo/plugin/server/usage";
 import { hashAccountKey, toneFromUsedPct, unavailable, usedPctOf, windowFromUsedPct } from "@getpaseo/plugin/server/usage";
 import { messageOf } from "../shared/format.ts";
-import { usageAccountInputSchema, type UsageAccountInput } from "../shared/schema.ts";
+import { usageAccountInputSchema } from "../shared/schema.ts";
 import { loadCredential } from "./cred.ts";
 import { clearSnapshot, readSnapshot, writeSnapshot, type AvailableUsageReport, type StoredSnapshot } from "./snapshot.ts";
 import { probeBudget, TokenLabError, tokenLabBaseUrl, type BudgetReading } from "./tokenlab.ts";
@@ -14,7 +14,6 @@ const ACCOUNT_LABEL = "AMD Token Lab";
 const PROVIDER_PREFIX = "amd-tokenlab/";
 const WINDOW_ID = "points-budget";
 const BALANCE_ID = "points-budget-balance";
-const ACCOUNT_INPUT: UsageAccountInput = { account: "amd-tokenlab" };
 
 interface CachedReport {
 	at: number;
@@ -24,6 +23,11 @@ interface CachedReport {
 const inFlight = new Map<string, Promise<UsageReport>>();
 const successCache = new Map<string, CachedReport>();
 const failureCooldown = new Map<string, CachedReport>();
+let cacheEpoch = 0;
+
+function cacheKey(fingerprint: string, endpoint: string): string {
+	return `${endpoint}|${fingerprint}`;
+}
 
 function scopeMatches(scope: UsageScope): boolean {
 	if (scope.kind === "global") return true;
@@ -37,8 +41,7 @@ export async function listAccounts(scope: UsageScope): Promise<UsageAccount[]> {
 		{
 			key: ACCOUNT_KEY,
 			label: ACCOUNT_LABEL,
-			harness: ACCOUNT_LABEL,
-			input: ACCOUNT_INPUT,
+			input: { account: "amd-tokenlab" },
 		},
 	];
 }
@@ -105,6 +108,11 @@ async function freshSnapshot(fingerprint: string, endpoint: string): Promise<Sto
 	const observedAtMs = Date.parse(snapshot.observedAt);
 	if (!Number.isFinite(observedAtMs)) return null;
 	if (Date.now() - observedAtMs > SNAPSHOT_TTL_MS) return null;
+	const resetInstant = reportResetInstant(snapshot.report);
+	if (resetInstant !== null) {
+		const resetAtMs = Date.parse(resetInstant);
+		if (Number.isFinite(resetAtMs) && resetAtMs <= Date.now()) return null;
+	}
 	return snapshot;
 }
 
@@ -120,40 +128,43 @@ async function authFailureReport(status: number, fingerprint: string, endpoint: 
 	return unavailable({ kind: "rejected", status });
 }
 
-async function rememberFailure(fingerprint: string, endpoint: string, cause: unknown): Promise<UsageReport> {
+async function rememberFailure(fingerprint: string, endpoint: string, cause: unknown, epoch: number): Promise<UsageReport> {
 	const stale = await freshSnapshot(fingerprint, endpoint);
 	const report: UsageReport = stale === null ? { status: "error", error: messageOf(cause) } : attachObservedAt(stale.report, stale.observedAt);
-	failureCooldown.set(fingerprint, { at: Date.now(), report });
+	if (epoch === cacheEpoch) failureCooldown.set(cacheKey(fingerprint, endpoint), { at: Date.now(), report });
 	return report;
 }
 
-async function refresh(apiKey: string, fingerprint: string, endpoint: string): Promise<UsageReport> {
+async function refresh(apiKey: string, probeModel: string | undefined, fingerprint: string, endpoint: string, epoch: number): Promise<UsageReport> {
 	try {
-		const reading = await probeBudget(apiKey);
+		const reading = await probeBudget(apiKey, probeModel);
 		if (reading === null) {
-			return await rememberFailure(fingerprint, endpoint, new TokenLabError("AMD Token Lab returned no budget headers"));
+			return await rememberFailure(fingerprint, endpoint, new TokenLabError("AMD Token Lab returned no budget headers"), epoch);
 		}
 		const report = buildAvailableReport(reading);
 		const observedAt = new Date(Date.now()).toISOString();
-		successCache.set(fingerprint, { at: Date.now(), report });
-		failureCooldown.delete(fingerprint);
+		if (epoch !== cacheEpoch) return report;
+		const key = cacheKey(fingerprint, endpoint);
+		successCache.set(key, { at: Date.now(), report });
+		failureCooldown.delete(key);
 		await writeSnapshot({ fingerprint, endpoint, observedAt, report }).catch(() => undefined);
 		return report;
 	} catch (cause) {
 		if (cause instanceof TokenLabError && (cause.status === 401 || cause.status === 403)) {
 			return authFailureReport(cause.status, fingerprint, endpoint);
 		}
-		return rememberFailure(fingerprint, endpoint, cause);
+		return rememberFailure(fingerprint, endpoint, cause, epoch);
 	}
 }
 
-function startRefresh(apiKey: string, fingerprint: string, endpoint: string): Promise<UsageReport> {
-	const existing = inFlight.get(fingerprint);
+function startRefresh(apiKey: string, probeModel: string | undefined, fingerprint: string, endpoint: string): Promise<UsageReport> {
+	const key = cacheKey(fingerprint, endpoint);
+	const existing = inFlight.get(key);
 	if (existing !== undefined) return existing;
-	const task = refresh(apiKey, fingerprint, endpoint).finally(() => {
-		inFlight.delete(fingerprint);
+	const task = refresh(apiKey, probeModel, fingerprint, endpoint, cacheEpoch).finally(() => {
+		if (inFlight.get(key) === task) inFlight.delete(key);
 	});
-	inFlight.set(fingerprint, task);
+	inFlight.set(key, task);
 	return task;
 }
 
@@ -163,22 +174,30 @@ export async function fetchReport(input: unknown): Promise<UsageReport> {
 		return { status: "error", error: parsed.error.issues.map((issue) => issue.message).join("; ") };
 	}
 	const credential = await loadCredential();
-	if (credential === null) throw new Error("AMD Token Lab key is not connected");
+	if (credential === null) return { status: "error", error: "AMD Token Lab key is not connected" };
 
 	const fingerprint = hashAccountKey(credential.apiKey);
 	const endpoint = tokenLabBaseUrl();
+	const key = cacheKey(fingerprint, endpoint);
 	const now = Date.now();
 
-	const cachedSuccess = successCache.get(fingerprint);
-	if (cachedSuccess !== undefined && now - cachedSuccess.at < SUCCESS_TTL_MS) return cachedSuccess.report;
+	const cachedSuccess = successCache.get(key);
+	if (cachedSuccess !== undefined) {
+		if (now - cachedSuccess.at < SUCCESS_TTL_MS) return cachedSuccess.report;
+		successCache.delete(key);
+	}
 
-	const cachedFailure = failureCooldown.get(fingerprint);
-	if (cachedFailure !== undefined && now - cachedFailure.at < FAILURE_COOLDOWN_MS) return cachedFailure.report;
+	const cachedFailure = failureCooldown.get(key);
+	if (cachedFailure !== undefined) {
+		if (now - cachedFailure.at < FAILURE_COOLDOWN_MS) return cachedFailure.report;
+		failureCooldown.delete(key);
+	}
 
-	return startRefresh(credential.apiKey, fingerprint, endpoint);
+	return startRefresh(credential.apiKey, credential.probeModel, fingerprint, endpoint);
 }
 
 export async function clearCachedUsage(): Promise<void> {
+	cacheEpoch += 1;
 	inFlight.clear();
 	successCache.clear();
 	failureCooldown.clear();

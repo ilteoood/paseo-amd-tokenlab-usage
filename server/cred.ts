@@ -1,11 +1,11 @@
-import { readFile, unlink } from "node:fs/promises";
-import { storagePath, writeJsonAtomic } from "./storage.ts";
+import { readJsonFile, removeFile, storagePath, writeJsonAtomic } from "./storage.ts";
 
 const CRED_FILENAME = "cred.json";
 
 export interface Credential {
 	apiKey: string;
 	storedAt: number;
+	probeModel?: string;
 }
 
 export function credPath(): string {
@@ -13,23 +13,21 @@ export function credPath(): string {
 }
 
 export async function loadCredential(): Promise<Credential | null> {
-	let raw: string;
-	try {
-		raw = await readFile(credPath(), "utf8");
-	} catch (error) {
-		if ((error as NodeJS.ErrnoException)?.code === "ENOENT") return null;
-		throw error;
-	}
-	let parsed: Partial<Credential>;
-	try {
-		parsed = JSON.parse(raw) as Partial<Credential>;
-	} catch {
+	const parsed = await readJsonFile(credPath());
+	if (typeof parsed !== "object" || parsed === null) return null;
+	const candidate = parsed as Partial<Credential>;
+	if (typeof candidate.apiKey !== "string" || candidate.apiKey.length === 0 || typeof candidate.storedAt !== "number") {
 		return null;
 	}
-	if (typeof parsed.apiKey !== "string" || parsed.apiKey.length === 0 || typeof parsed.storedAt !== "number") {
+	if (candidate.probeModel !== undefined && (typeof candidate.probeModel !== "string" || candidate.probeModel.length === 0)) {
 		return null;
 	}
-	return { apiKey: parsed.apiKey, storedAt: parsed.storedAt };
+	const credential: Credential = {
+		apiKey: candidate.apiKey,
+		storedAt: candidate.storedAt,
+	};
+	if (candidate.probeModel !== undefined) credential.probeModel = candidate.probeModel;
+	return credential;
 }
 
 export async function saveCredential(credential: Credential): Promise<void> {
@@ -37,9 +35,5 @@ export async function saveCredential(credential: Credential): Promise<void> {
 }
 
 export async function clearCredential(): Promise<void> {
-	try {
-		await unlink(credPath());
-	} catch (error) {
-		if ((error as NodeJS.ErrnoException)?.code !== "ENOENT") throw error;
-	}
+	await removeFile(credPath());
 }

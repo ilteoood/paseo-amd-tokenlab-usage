@@ -57,7 +57,6 @@ describe("listAccounts", () => {
 			{
 				key: "amd-tokenlab-usage",
 				label: "AMD Token Lab",
-				harness: "AMD Token Lab",
 				input: { account: "amd-tokenlab" },
 			},
 		]);
@@ -92,9 +91,9 @@ describe("fetchReport", () => {
 		if (report.status === "error") expect(report.error.length).toBeGreaterThan(0);
 	});
 
-	test("throws when no key is connected", async () => {
-		const error = await fetchReport(ACCOUNT_INPUT).catch((cause) => cause);
-		expect((error as Error).message).toBe("AMD Token Lab key is not connected");
+	test("returns an error report when no key is connected", async () => {
+		const report = await fetchReport(ACCOUNT_INPUT);
+		expect(report).toEqual({ status: "error", error: "AMD Token Lab key is not connected" });
 	});
 
 	test("builds the report from one probe and persists the snapshot", async () => {
@@ -242,6 +241,15 @@ describe("fetchReport", () => {
 		expect(spy.calls).toHaveLength(2);
 	});
 
+	test("does not serve a snapshot whose reset passed during a failed refresh", async () => {
+		await saveCredential({ apiKey: "tl-key-a", storedAt: 1 });
+		const shortResetSeconds = Math.floor(CLOCK_START_MS / 1000) + 60;
+		spy = installFetchSpy([budgetReply(shortResetSeconds), { status: 503, body: { error: { message: "down" } } }]);
+		await fetchReport(ACCOUNT_INPUT);
+		clock?.advance(6 * 60 * 1000);
+		expect(await fetchReport(ACCOUNT_INPUT)).toEqual({ status: "error", error: "HTTP 503: down" });
+	});
+
 	test("reports a 403 as rejected while the snapshot reset is still ahead", async () => {
 		await saveCredential({ apiKey: "tl-key-a", storedAt: 1 });
 		spy = installFetchSpy([budgetReply(), { status: 403, body: { error: { message: "access period ended" } } }]);
@@ -317,5 +325,20 @@ describe("fetchReport", () => {
 		expect(await readSnapshot()).toBeNull();
 		await fetchReport(ACCOUNT_INPUT);
 		expect(spy.calls).toHaveLength(2);
+	});
+
+	test("does not write a snapshot from a probe in flight during clearCachedUsage", async () => {
+		await saveCredential({ apiKey: "tl-key-a", storedAt: 1 });
+		let releaseGate: () => void = () => {};
+		const gate = new Promise<void>((resolve) => {
+			releaseGate = resolve;
+		});
+		spy = installFetchSpy([{ ...budgetReply(), waitFor: gate }]);
+		const pending = fetchReport(ACCOUNT_INPUT);
+		while ((spy?.calls.length ?? 0) === 0) await new Promise((resolve) => setTimeout(resolve, 0));
+		await clearCachedUsage();
+		releaseGate();
+		expect((await pending).status).toBe("available");
+		expect(await readSnapshot()).toBeNull();
 	});
 });
