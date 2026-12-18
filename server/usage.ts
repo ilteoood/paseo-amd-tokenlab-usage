@@ -207,6 +207,7 @@ export async function clearCachedUsage(): Promise<void> {
 export const amdTokenLabUsageSource: UsageSourceRegistration = {
 	id: "amd-tokenlab-usage",
 	label: ACCOUNT_LABEL,
+	icon: "icon.svg",
 	input: usageAccountInputSchema,
 	discover: listAccounts,
 	fetch: fetchReport,
