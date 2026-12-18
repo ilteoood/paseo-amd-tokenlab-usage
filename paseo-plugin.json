@@ -1,0 +1,6 @@
+{
+  "id": "paseo-amd-tokenlab-usage",
+  "name": "AMD Token Lab Usage",
+  "description": "AMD Token Lab points budget in Paseo's Usage modal, read from the gateway's response headers.",
+  "requirements": { "paseo": ">=0.17.0" }
+}
