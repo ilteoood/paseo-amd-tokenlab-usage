@@ -60,7 +60,7 @@ their points budget card in Paseo.
 
 ### Closed tickets
 
-- none yet
+- [Token Lab probe contract — models, pricing, headers, errors](tickets/01-tokenlab-probe-contract.md) (research, 2026-12-18): budget only appears on a 200 chat completion as `x-ratelimit-{limit,remaining,used}-user-budget-usd`, epoch-seconds `x-ratelimit-reset-user-budget-usd` (30-day key expiry) and `x-ratelimit-*-user-rpm`; 1 pt ≡ 1 nominal USD; decision models (`Clef`, `d3`, `d3-flash`) excluded via `output_modalities: ["decision"]`; cheapest tier 0.035/0.07 pts/M (`MiniCPM5-2B`, `MiniCPM-V-4.7-1B`, `Gemma-4-31B-IT`, `Qwen3.8-27B`); probe is `max_tokens: 1`, `stream: false` with `TOKENLAB_PROBE_MODEL` override; 401/403/429/5xx carry no budget headers; no free usage/balance endpoint exists. Findings: [research/tokenlab-probe-contract.md](research/tokenlab-probe-contract.md).
 
 ## Not yet specified
 
@@ -69,8 +69,6 @@ is sharp enough to be a ticket yet.
 
 - Window naming and copy: the gateway reports a reset instant, not a named
   period; which label/short label to show.
-- Behaviour when the probe returns 200 without budget headers, and how stale
-  readings are presented after a failed refresh.
 - Connect-screen visual states and error copy for a rejected key or missing
   quota.
 - Stale-snapshot presentation on restore when the key changed or TTL expired.
