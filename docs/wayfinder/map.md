@@ -67,6 +67,7 @@ their points budget card in Paseo.
 - [Publish flow scope and deliverables](tickets/05-publish-flow-scope.md) (grilling, 2026-12-18): deliverables in order are skeleton, implementation on a feature branch, README + OVERVIEW + real screenshot, commit/PR via `gh`, push `main` to the empty remote first, registry submission via the `getpaseo/plugins` issue form using the public GitHub URL; out of scope: npm publish, git tag, GitHub release; README leads with registry slug `paseo plugin add ilteoood/paseo-amd-tokenlab-usage` (Git direct fallback `git:ilteoood/paseo-amd-tokenlab-usage`); screenshot captured from a local Paseo daemon with sample/connected state and no private data, saved under `assets/` and declared in manifest `icon`/`media`; `OVERVIEW.md` avoids forbidden install command strings.
 
 - [Implement the Token Lab usage-source plugin](tickets/06-implement-tokenlab-usage-source.md) (task, 2026-12-18): plugin implemented end to end on branch `feature/tokenlab-usage-source` (commit `4c9da93`); window named `Points budget` (short `pts`), balance in `credits`, RPM detail `N of M remaining`; typecheck clean, 57 tests pass across 4 files.
+- [README, verification, PR and publish deliverables](tickets/07-publish-and-verify.md) (task, 2026-12-18): docs/assets and manifest media added; typecheck clean, 62 tests pass; reviews addressed; PR https://github.com/ilteoood/paseo-amd-tokenlab-usage/pull/1 merged (`6f7aa0c`); registry submission https://github.com/getpaseo/plugins/issues/6362.
 
 ## Not yet specified
 
