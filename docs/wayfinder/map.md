@@ -66,13 +66,12 @@ their points budget card in Paseo.
 - [Connect flow and credential storage](tickets/03-connect-flow-and-credential-storage.md) (grilling, 2026-12-18): one active key pasted into a Command Center screen and stored in `$XDG_DATA_HOME/paseo-amd-tokenlab-usage/cred.json` (`0600`, atomic, `{apiKey, storedAt}`; no env var, Pi auth store not read); account `key = hashAccountKey(apiKey)`, label `AMD Token Lab`; `discover` returns it globally and for sessions with `model.startsWith("amd-tokenlab/")`; Save validates via free `GET /v1/models` (200 saves; 401/403/429/5xx surfaced, not saved); RPCs `amd-tokenlab.connect.{status,save,disconnect}`.
 - [Publish flow scope and deliverables](tickets/05-publish-flow-scope.md) (grilling, 2026-12-18): deliverables in order are skeleton, implementation on a feature branch, README + OVERVIEW + real screenshot, commit/PR via `gh`, push `main` to the empty remote first, registry submission via the `getpaseo/plugins` issue form using the public GitHub URL; out of scope: npm publish, git tag, GitHub release; README leads with registry slug `paseo plugin add ilteoood/paseo-amd-tokenlab-usage` (Git direct fallback `git:ilteoood/paseo-amd-tokenlab-usage`); screenshot captured from a local Paseo daemon with sample/connected state and no private data, saved under `assets/` and declared in manifest `icon`/`media`; `OVERVIEW.md` avoids forbidden install command strings.
 
+- [Implement the Token Lab usage-source plugin](tickets/06-implement-tokenlab-usage-source.md) (task, 2026-12-18): plugin implemented end to end on branch `feature/tokenlab-usage-source` (commit `4c9da93`); window named `Points budget` (short `pts`), balance in `credits`, RPM detail `N of M remaining`; typecheck clean, 57 tests pass across 4 files.
+
 ## Not yet specified
 
 Fog toward the destination. Each item is specifiable on demand; nothing here
 is sharp enough to be a ticket yet.
-
-- Window naming and copy: the gateway reports a reset instant, not a named
-  period; which label/short label to show.
 
 ## Out of scope
 
