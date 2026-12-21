@@ -26,11 +26,9 @@ daemon.
 
 ## What it reads and where
 
-Reads the model catalogue from the AMD Token Lab gateway and sends a
-1-token chat completion to read the budget and rate-limit response headers.
-Stores the API key at
-Stores the API key at
-$XDG_DATA_HOME/paseo-amd-tokenlab-usage/cred.json (falling back to
+Reads the model catalogue from the AMD Token Lab gateway and sends a 1-token
+chat completion to read the budget and rate-limit response headers. Stores the
+API key at $XDG_DATA_HOME/paseo-amd-tokenlab-usage/cred.json (falling back to
 ~/.local/share/paseo-amd-tokenlab-usage/) with file mode 0600 and the last good
 report at $XDG_DATA_HOME/paseo-amd-tokenlab-usage/snapshot.json with the same
 mode. Every API call goes to api.tokenlab.amd.com by default unless
